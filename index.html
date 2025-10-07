@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <title>Minha Ilha Virtual</title>
+  <style>
+    html, body, #renderCanvas {
+      width: 100%; height: 100%; margin: 0; padding: 0; overflow: hidden;
+    }
+  </style>
+  <script src="https://cdn.babylonjs.com/babylon.js"></script>
+  <script src="https://cdn.babylonjs.com/loaders/babylon.glTF2FileLoader.min.js"></script>
+</head>
+<body>
+  <canvas id="renderCanvas"></canvas>
+  <script>
+    const canvas = document.getElementById("renderCanvas");
+    const engine = new BABYLON.Engine(canvas, true);
+    const scene = new BABYLON.Scene(engine);
+    scene.clearColor = new BABYLON.Color3(0.6, 0.85, 1);
+
+    const camera = new BABYLON.ArcRotateCamera("cam", Math.PI/2, Math.PI/3.8, 30, new BABYLON.Vector3(0,1,0), scene);
+    camera.attachControl(canvas, true);
+    camera.wheelDeltaPercentage = 0.01;
+
+    const hemi = new BABYLON.HemisphericLight("hemi", new BABYLON.Vector3(0,1,0), scene);
+    hemi.intensity = 0.9;
+    hemi.specular = new BABYLON.Color3(0.1,0.1,0.1);
+
+    const sun = new BABYLON.DirectionalLight("sun", new BABYLON.Vector3(-0.5,-1,-0.3), scene);
+    sun.position = new BABYLON.Vector3(20,40,20);
+    sun.intensity = 0.9;
+
+    const sea = BABYLON.MeshBuilder.CreateGround("sea", {width:200, height:200}, scene);
+    const seaMat = new BABYLON.StandardMaterial("seaMat", scene);
+    seaMat.diffuseColor = new BABYLON.Color3(0.06, 0.45, 0.6);
+    seaMat.alpha = 0.85;
+    sea.material = seaMat;
+    sea.position.y = -1;
+
+    function centerAndScale(meshes, targetSize = 20) {
+      let min = new BABYLON.Vector3(Infinity, Infinity, Infinity);
+      let max = new BABYLON.Vector3(-Infinity, -Infinity, -Infinity);
+      meshes.forEach(m => {
+        if (!m.getBoundingInfo) return;
+        const b = m.getBoundingInfo().boundingBox;
+        const lmin = b.minimum.add(m.position);
+        const lmax = b.maximum.add(m.position);
+        min = BABYLON.Vector3.Minimize(min, lmin);
+        max = BABYLON.Vector3.Maximize(max, lmax);
+      });
+      const size = max.subtract(min);
+      const maxDim = Math.max(size.x, size.z);
+      const scale = (maxDim > 0) ? (targetSize / maxDim) : 1;
+      const center = min.add(max).scale(0.5);
+      meshes.forEach(m => {
+        m.position.subtractInPlace(center);
+        m.scaling = m.scaling.scale(scale);
+      });
+    }
+
+    function loadIsland(url) {
+      BABYLON.SceneLoader.Append("", url, scene, function(sceneLoaded) {
+        console.log("Ilha carregada!");
+        centerAndScale(sceneLoaded.meshes, 24);
+        const trees = sceneLoaded.meshes.filter(m => /tree/i.test(m.name) || /árvore/i.test(m.name));
+        scene.registerBeforeRender(() => {
+          const t = performance.now() * 0.001;
+          trees.forEach((tr, i) => { tr.rotation.y = Math.sin(t + i) * 0.02; });
+        });
+      }, null, function(scene, message){
+        console.warn("Erro ao carregar ilha:", message);
+      });
+    }
+
+    // Link direto do seu TinyGLB
+    loadIsland("https://tinyglb.com/viewer/7ce4fcb7797740b4872555bf43e14ddc");
+
+    engine.runRenderLoop(() => scene.render());
+    window.addEventListener('resize', () => engine.resize());
+  </script>
+</body>
+</html>
